@@ -5,6 +5,8 @@ metadata:
   namespace: storefront-backend
   labels:
     app: storefront-api
+    app.kubernetes.io/name: storefront-api
+    app.kubernetes.io/part-of: storefront
 spec:
   replicas: 3
   revisionHistoryLimit: 3
@@ -20,13 +22,35 @@ spec:
     metadata:
       labels:
         app: storefront-api
+        app.kubernetes.io/name: storefront-api
+        app.kubernetes.io/part-of: storefront
     spec:
       serviceAccountName: storefront-api-ksa
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 45
       securityContext:
         runAsNonRoot: true
         runAsUser: 65532
         runAsGroup: 65532
         fsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app: storefront-api
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                topologyKey: kubernetes.io/hostname
+                labelSelector:
+                  matchLabels:
+                    app: storefront-api
       tolerations:
         - key: "cloud.google.com/gke-spot"
           operator: "Equal"
@@ -34,22 +58,31 @@ spec:
           effect: "NoSchedule"
       containers:
         - name: api
-          image: us-central1-docker.pkg.dev/retail-data-platform-511008/dev-retail-platform/storefront-backend:main-latest
+          # CI replaces this placeholder with the digest of the signed build.
+          # No Deployment, CronJob or Job may run the storefront image by tag.
+          image: us-central1-docker.pkg.dev/retail-data-platform-511008/dev-retail-platform/storefront-backend@sha256:0000000000000000000000000000000000000000000000000000000000000000
           imagePullPolicy: IfNotPresent
+          command:
+            - /api
           ports:
             - name: http
               containerPort: 8080
               protocol: TCP
-            - name: internal
+            - name: metrics
               containerPort: 9090
               protocol: TCP
           envFrom:
             - configMapRef:
-                name: storefront-api-config
+                name: storefront-config
+            - secretRef:
+                name: storefront-secrets
+          env:
+            - name: GOMEMLIMIT
+              value: "230MiB"
           livenessProbe:
             httpGet:
               path: /healthz
-              port: internal
+              port: metrics
             initialDelaySeconds: 5
             periodSeconds: 10
             timeoutSeconds: 3
@@ -57,15 +90,15 @@ spec:
           readinessProbe:
             httpGet:
               path: /readyz
-              port: internal
+              port: metrics
             initialDelaySeconds: 2
             periodSeconds: 5
             timeoutSeconds: 3
             failureThreshold: 3
           resources:
             requests:
-              cpu: 50m
-              memory: 64Mi
+              cpu: 100m
+              memory: 128Mi
             limits:
               cpu: 500m
               memory: 256Mi
@@ -75,3 +108,10 @@ spec:
             capabilities:
               drop:
                 - ALL
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi

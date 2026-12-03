@@ -5,6 +5,8 @@ metadata:
   namespace: storefront-backend
   labels:
     app: storefront-api
+    app.kubernetes.io/name: storefront-api
+    app.kubernetes.io/part-of: storefront
 spec:
   type: ClusterIP
   selector:
@@ -14,7 +16,7 @@ spec:
       port: 8080
       targetPort: http
       protocol: TCP
-    - name: internal
+    - name: metrics
       port: 9090
-      targetPort: internal
+      targetPort: metrics
       protocol: TCP
