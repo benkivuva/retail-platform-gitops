@@ -1,0 +1,227 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: storefront-dashboard-http-red
+  namespace: storefront-backend
+  labels:
+    grafana_dashboard: "1"
+    app.kubernetes.io/part-of: storefront
+data:
+  storefront-http-red.json: |
+    {
+      "annotations": {"list": []},
+      "editable": true,
+      "graphTooltip": 1,
+      "panels": [
+        {
+          "type": "timeseries",
+          "title": "Request rate by route",
+          "gridPos": {"h": 8, "w": 12, "x": 0, "y": 0},
+          "targets": [
+            {"expr": "sum by (route) (rate(http_requests_total{namespace=\"storefront-backend\"}[5m]))", "legendFormat": "{{route}}", "refId": "A"}
+          ]
+        },
+        {
+          "type": "timeseries",
+          "title": "5xx error ratio",
+          "gridPos": {"h": 8, "w": 12, "x": 12, "y": 0},
+          "targets": [
+            {"expr": "sum(rate(http_requests_total{namespace=\"storefront-backend\",status=~\"5..\"}[5m])) / clamp_min(sum(rate(http_requests_total{namespace=\"storefront-backend\"}[5m])), 0.001)", "legendFormat": "5xx ratio", "refId": "A"}
+          ]
+        },
+        {
+          "type": "timeseries",
+          "title": "p95 latency by route",
+          "gridPos": {"h": 8, "w": 12, "x": 0, "y": 8},
+          "targets": [
+            {"expr": "histogram_quantile(0.95, sum by (le, route) (rate(http_request_duration_seconds_bucket{namespace=\"storefront-backend\"}[5m])))", "legendFormat": "{{route}}", "refId": "A"}
+          ]
+        },
+        {
+          "type": "timeseries",
+          "title": "In-flight requests",
+          "gridPos": {"h": 8, "w": 12, "x": 12, "y": 8},
+          "targets": [
+            {"expr": "http_requests_in_flight{namespace=\"storefront-backend\"}", "legendFormat": "in flight", "refId": "A"}
+          ]
+        }
+      ],
+      "schemaVersion": 39,
+      "tags": ["storefront"],
+      "templating": {"list": []},
+      "time": {"from": "now-6h", "to": "now"},
+      "title": "Storefront HTTP RED",
+      "uid": "storefront-http-red",
+      "version": 1
+    }
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: storefront-dashboard-checkout
+  namespace: storefront-backend
+  labels:
+    grafana_dashboard: "1"
+    app.kubernetes.io/part-of: storefront
+data:
+  storefront-checkout.json: |
+    {
+      "annotations": {"list": []},
+      "editable": true,
+      "graphTooltip": 1,
+      "panels": [
+        {
+          "type": "timeseries",
+          "title": "Checkout outcomes",
+          "gridPos": {"h": 8, "w": 12, "x": 0, "y": 0},
+          "targets": [
+            {"expr": "sum by (result) (rate(checkout_total{namespace=\"storefront-backend\"}[5m]))", "legendFormat": "{{result}}", "refId": "A"}
+          ]
+        },
+        {
+          "type": "stat",
+          "title": "Oversell rejects (1h)",
+          "gridPos": {"h": 8, "w": 6, "x": 12, "y": 0},
+          "targets": [
+            {"expr": "sum(increase(checkout_oversell_rejects_total{namespace=\"storefront-backend\"}[1h]))", "legendFormat": "oversell", "refId": "A"}
+          ]
+        },
+        {
+          "type": "stat",
+          "title": "Inventory drift (1h)",
+          "gridPos": {"h": 8, "w": 6, "x": 18, "y": 0},
+          "targets": [
+            {"expr": "sum(increase(inventory_drift_total{namespace=\"storefront-backend\"}[1h]))", "legendFormat": "drift", "refId": "A"}
+          ]
+        },
+        {
+          "type": "timeseries",
+          "title": "Checkout failure ratio",
+          "gridPos": {"h": 8, "w": 12, "x": 0, "y": 8},
+          "targets": [
+            {"expr": "sum(rate(checkout_total{namespace=\"storefront-backend\",result!=\"success\"}[5m])) / clamp_min(sum(rate(checkout_total{namespace=\"storefront-backend\"}[5m])), 0.001)", "legendFormat": "failure ratio", "refId": "A"}
+          ]
+        }
+      ],
+      "schemaVersion": 39,
+      "tags": ["storefront"],
+      "templating": {"list": []},
+      "time": {"from": "now-6h", "to": "now"},
+      "title": "Storefront Checkout Funnel",
+      "uid": "storefront-checkout",
+      "version": 1
+    }
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: storefront-dashboard-queue
+  namespace: storefront-backend
+  labels:
+    grafana_dashboard: "1"
+    app.kubernetes.io/part-of: storefront
+data:
+  storefront-queue.json: |
+    {
+      "annotations": {"list": []},
+      "editable": true,
+      "graphTooltip": 1,
+      "panels": [
+        {
+          "type": "timeseries",
+          "title": "Outbox age",
+          "gridPos": {"h": 8, "w": 12, "x": 0, "y": 0},
+          "targets": [
+            {"expr": "max(outbox_oldest_pending_seconds{namespace=\"storefront-backend\"})", "legendFormat": "oldest pending", "refId": "A"}
+          ]
+        },
+        {
+          "type": "timeseries",
+          "title": "DLQ depth",
+          "gridPos": {"h": 8, "w": 12, "x": 12, "y": 0},
+          "targets": [
+            {"expr": "max(dlq_depth{namespace=\"storefront-backend\"})", "legendFormat": "dlq", "refId": "A"}
+          ]
+        },
+        {
+          "type": "timeseries",
+          "title": "Stream length",
+          "gridPos": {"h": 8, "w": 12, "x": 0, "y": 8},
+          "targets": [
+            {"expr": "sum by (stream) (redis_stream_length{namespace=\"storefront-backend\"})", "legendFormat": "{{stream}}", "refId": "A"}
+          ]
+        },
+        {
+          "type": "timeseries",
+          "title": "Pending entries",
+          "gridPos": {"h": 8, "w": 12, "x": 12, "y": 8},
+          "targets": [
+            {"expr": "sum by (stream, group) (redis_stream_pending{namespace=\"storefront-backend\"})", "legendFormat": "{{stream}}/{{group}}", "refId": "A"}
+          ]
+        }
+      ],
+      "schemaVersion": 39,
+      "tags": ["storefront"],
+      "templating": {"list": []},
+      "time": {"from": "now-6h", "to": "now"},
+      "title": "Storefront Queue Health",
+      "uid": "storefront-queue",
+      "version": 1
+    }
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: storefront-dashboard-db
+  namespace: storefront-backend
+  labels:
+    grafana_dashboard: "1"
+    app.kubernetes.io/part-of: storefront
+data:
+  storefront-db.json: |
+    {
+      "annotations": {"list": []},
+      "editable": true,
+      "graphTooltip": 1,
+      "panels": [
+        {
+          "type": "timeseries",
+          "title": "Pool connections by state",
+          "gridPos": {"h": 8, "w": 12, "x": 0, "y": 0},
+          "targets": [
+            {"expr": "sum by (role, state) (db_pool_connections{namespace=\"storefront-backend\"})", "legendFormat": "{{role}}/{{state}}", "refId": "A"}
+          ]
+        },
+        {
+          "type": "timeseries",
+          "title": "Pool acquire wait p95",
+          "gridPos": {"h": 8, "w": 12, "x": 12, "y": 0},
+          "targets": [
+            {"expr": "histogram_quantile(0.95, sum by (le, role) (rate(db_pool_acquire_wait_seconds_bucket{namespace=\"storefront-backend\"}[5m])))", "legendFormat": "{{role}}", "refId": "A"}
+          ]
+        },
+        {
+          "type": "timeseries",
+          "title": "Retention rows deleted",
+          "gridPos": {"h": 8, "w": 12, "x": 0, "y": 8},
+          "targets": [
+            {"expr": "sum by (table) (increase(retention_deleted_total{namespace=\"storefront-backend\"}[24h]))", "legendFormat": "{{table}}", "refId": "A"}
+          ]
+        },
+        {
+          "type": "stat",
+          "title": "Retention last success",
+          "gridPos": {"h": 8, "w": 12, "x": 12, "y": 8},
+          "targets": [
+            {"expr": "time() - max(retention_last_success_timestamp{namespace=\"storefront-backend\"})", "legendFormat": "age", "refId": "A"}
+          ]
+        }
+      ],
+      "schemaVersion": 39,
+      "tags": ["storefront"],
+      "templating": {"list": []},
+      "time": {"from": "now-24h", "to": "now"},
+      "title": "Storefront DB Saturation",
+      "uid": "storefront-db",
+      "version": 1
+    }
