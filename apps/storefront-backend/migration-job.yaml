@@ -1,0 +1,74 @@
+# ArgoCD PreSync hook. Runs migrations against Cloud SQL directly; PgBouncer
+# transaction pooling cannot hold the advisory lock/session state that the
+# migration runner needs. The job is idempotent and safe to re-run.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: storefront-migrate
+  namespace: storefront-backend
+  labels:
+    app: storefront-migrate
+    app.kubernetes.io/name: storefront-migrate
+    app.kubernetes.io/part-of: storefront
+  annotations:
+    argocd.argoproj.io/hook: PreSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  backoffLimit: 3
+  activeDeadlineSeconds: 900
+  template:
+    metadata:
+      labels:
+        app: storefront-migrate
+        app.kubernetes.io/name: storefront-migrate
+        app.kubernetes.io/part-of: storefront
+    spec:
+      restartPolicy: Never
+      serviceAccountName: storefront-worker-ksa
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      tolerations:
+        - key: "cloud.google.com/gke-spot"
+          operator: "Equal"
+          value: "true"
+          effect: "NoSchedule"
+      containers:
+        - name: migrate
+          image: us-central1-docker.pkg.dev/retail-data-platform-511008/dev-retail-platform/storefront-backend@sha256:0000000000000000000000000000000000000000000000000000000000000000
+          imagePullPolicy: IfNotPresent
+          command:
+            - /migrate
+            - up
+          envFrom:
+            - secretRef:
+                name: storefront-secrets
+          env:
+            - name: GOMEMLIMIT
+              value: "180MiB"
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 500m
+              memory: 192Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 32Mi
