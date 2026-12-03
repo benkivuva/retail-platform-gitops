@@ -1,0 +1,32 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: storefront-api
+  namespace: storefront-backend
+  labels:
+    app: storefront-api
+    app.kubernetes.io/name: storefront-api
+    app.kubernetes.io/part-of: storefront
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+    nginx.ingress.kubernetes.io/force-ssl-redirect: "true"
+    nginx.ingress.kubernetes.io/proxy-body-size: 1m
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "60"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "60"
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts:
+        - storefront.34.136.31.203.nip.io
+      secretName: storefront-tls
+  rules:
+    - host: storefront.34.136.31.203.nip.io
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: storefront-api
+                port:
+                  name: http
