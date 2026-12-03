@@ -1,0 +1,20 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: storefront
+  namespace: monitoring
+  labels:
+    release: kube-prometheus-stack
+    app.kubernetes.io/part-of: storefront
+spec:
+  namespaceSelector:
+    matchNames:
+      - storefront-backend
+  selector:
+    matchLabels:
+      app.kubernetes.io/part-of: storefront
+  podMetricsEndpoints:
+    - port: metrics
+      path: /metrics
+      interval: 30s
+      scrapeTimeout: 10s

@@ -1,0 +1,27 @@
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: storefront-api
+  namespace: storefront-backend
+  labels:
+    app: storefront-api
+    app.kubernetes.io/part-of: storefront
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      app: storefront-api
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: storefront-worker-relay
+  namespace: storefront-backend
+  labels:
+    app: storefront-worker-relay
+    app.kubernetes.io/part-of: storefront
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: storefront-worker-relay
