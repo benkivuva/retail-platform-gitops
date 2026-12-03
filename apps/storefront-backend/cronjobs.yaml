@@ -1,0 +1,79 @@
+# Retention and lifecycle cleanup. The role is idempotent and bounded by
+# RETENTION_BATCH_SIZE / RETENTION_MAX_BATCHES, so a missed run is safe.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: storefront-cleanup
+  namespace: storefront-backend
+  labels:
+    app: storefront-cleanup
+    app.kubernetes.io/name: storefront-cleanup
+    app.kubernetes.io/part-of: storefront
+spec:
+  schedule: "0 2 * * *"
+  timeZone: Etc/UTC
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 3600
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 3600
+      template:
+        metadata:
+          labels:
+            app: storefront-cleanup
+            app.kubernetes.io/name: storefront-cleanup
+            app.kubernetes.io/part-of: storefront
+        spec:
+          restartPolicy: OnFailure
+          serviceAccountName: storefront-worker-ksa
+          automountServiceAccountToken: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65532
+            runAsGroup: 65532
+            fsGroup: 65532
+            seccompProfile:
+              type: RuntimeDefault
+          tolerations:
+            - key: "cloud.google.com/gke-spot"
+              operator: "Equal"
+              value: "true"
+              effect: "NoSchedule"
+          containers:
+            - name: cleanup
+              image: us-central1-docker.pkg.dev/retail-data-platform-511008/dev-retail-platform/storefront-backend@sha256:0000000000000000000000000000000000000000000000000000000000000000
+              imagePullPolicy: IfNotPresent
+              command:
+                - /worker
+                - cleanup
+              envFrom:
+                - configMapRef:
+                    name: storefront-config
+                - secretRef:
+                    name: storefront-secrets
+              env:
+                - name: GOMEMLIMIT
+                  value: "180MiB"
+              resources:
+                requests:
+                  cpu: 50m
+                  memory: 64Mi
+                limits:
+                  cpu: 500m
+                  memory: 192Mi
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop:
+                    - ALL
+              volumeMounts:
+                - name: tmp
+                  mountPath: /tmp
+          volumes:
+            - name: tmp
+              emptyDir:
+                sizeLimit: 32Mi

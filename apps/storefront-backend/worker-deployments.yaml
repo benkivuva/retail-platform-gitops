@@ -1,0 +1,747 @@
+# Long-running workers. One Deployment per role so each can be scaled and
+# restarted independently. The image is the same as the API; command selects
+# the binary and role.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: storefront-worker-relay
+  namespace: storefront-backend
+  labels:
+    app: storefront-worker-relay
+    app.kubernetes.io/name: storefront-worker-relay
+    app.kubernetes.io/part-of: storefront
+spec:
+  replicas: 2
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels:
+      app: storefront-worker-relay
+  template:
+    metadata:
+      labels:
+        app: storefront-worker-relay
+        app.kubernetes.io/name: storefront-worker-relay
+        app.kubernetes.io/part-of: storefront
+    spec:
+      serviceAccountName: storefront-worker-ksa
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 45
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app: storefront-worker-relay
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                topologyKey: kubernetes.io/hostname
+                labelSelector:
+                  matchLabels:
+                    app: storefront-worker-relay
+      tolerations:
+        - key: "cloud.google.com/gke-spot"
+          operator: "Equal"
+          value: "true"
+          effect: "NoSchedule"
+      containers:
+        - name: worker
+          image: us-central1-docker.pkg.dev/retail-data-platform-511008/dev-retail-platform/storefront-backend@sha256:0000000000000000000000000000000000000000000000000000000000000000
+          imagePullPolicy: IfNotPresent
+          command:
+            - /worker
+            - relay
+          ports:
+            - name: metrics
+              containerPort: 9091
+              protocol: TCP
+          envFrom:
+            - configMapRef:
+                name: storefront-config
+            - secretRef:
+                name: storefront-secrets
+          env:
+            - name: GOMEMLIMIT
+              value: "230MiB"
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: metrics
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 50m
+              memory: 96Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: storefront-worker-consumer-email
+  namespace: storefront-backend
+  labels:
+    app: storefront-worker-consumer-email
+    app.kubernetes.io/name: storefront-worker-consumer-email
+    app.kubernetes.io/part-of: storefront
+spec:
+  replicas: 1
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels:
+      app: storefront-worker-consumer-email
+  template:
+    metadata:
+      labels:
+        app: storefront-worker-consumer-email
+        app.kubernetes.io/name: storefront-worker-consumer-email
+        app.kubernetes.io/part-of: storefront
+    spec:
+      serviceAccountName: storefront-worker-ksa
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 45
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app: storefront-worker-consumer-email
+      tolerations:
+        - key: "cloud.google.com/gke-spot"
+          operator: "Equal"
+          value: "true"
+          effect: "NoSchedule"
+      containers:
+        - name: worker
+          image: us-central1-docker.pkg.dev/retail-data-platform-511008/dev-retail-platform/storefront-backend@sha256:0000000000000000000000000000000000000000000000000000000000000000
+          imagePullPolicy: IfNotPresent
+          command:
+            - /worker
+            - consumer-email
+          ports:
+            - name: metrics
+              containerPort: 9091
+              protocol: TCP
+          envFrom:
+            - configMapRef:
+                name: storefront-config
+            - secretRef:
+                name: storefront-secrets
+          env:
+            - name: GOMEMLIMIT
+              value: "180MiB"
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: metrics
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 25m
+              memory: 64Mi
+            limits:
+              cpu: 250m
+              memory: 192Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 32Mi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: storefront-worker-consumer-etims
+  namespace: storefront-backend
+  labels:
+    app: storefront-worker-consumer-etims
+    app.kubernetes.io/name: storefront-worker-consumer-etims
+    app.kubernetes.io/part-of: storefront
+spec:
+  replicas: 1
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels:
+      app: storefront-worker-consumer-etims
+  template:
+    metadata:
+      labels:
+        app: storefront-worker-consumer-etims
+        app.kubernetes.io/name: storefront-worker-consumer-etims
+        app.kubernetes.io/part-of: storefront
+    spec:
+      serviceAccountName: storefront-worker-ksa
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 45
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app: storefront-worker-consumer-etims
+      tolerations:
+        - key: "cloud.google.com/gke-spot"
+          operator: "Equal"
+          value: "true"
+          effect: "NoSchedule"
+      containers:
+        - name: worker
+          image: us-central1-docker.pkg.dev/retail-data-platform-511008/dev-retail-platform/storefront-backend@sha256:0000000000000000000000000000000000000000000000000000000000000000
+          imagePullPolicy: IfNotPresent
+          command:
+            - /worker
+            - consumer-etims
+          ports:
+            - name: metrics
+              containerPort: 9091
+              protocol: TCP
+          envFrom:
+            - configMapRef:
+                name: storefront-config
+            - secretRef:
+                name: storefront-secrets
+          env:
+            - name: GOMEMLIMIT
+              value: "180MiB"
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: metrics
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 25m
+              memory: 64Mi
+            limits:
+              cpu: 250m
+              memory: 192Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 32Mi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: storefront-worker-etims-retry
+  namespace: storefront-backend
+  labels:
+    app: storefront-worker-etims-retry
+    app.kubernetes.io/name: storefront-worker-etims-retry
+    app.kubernetes.io/part-of: storefront
+spec:
+  replicas: 1
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels:
+      app: storefront-worker-etims-retry
+  template:
+    metadata:
+      labels:
+        app: storefront-worker-etims-retry
+        app.kubernetes.io/name: storefront-worker-etims-retry
+        app.kubernetes.io/part-of: storefront
+    spec:
+      serviceAccountName: storefront-worker-ksa
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 45
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app: storefront-worker-etims-retry
+      tolerations:
+        - key: "cloud.google.com/gke-spot"
+          operator: "Equal"
+          value: "true"
+          effect: "NoSchedule"
+      containers:
+        - name: worker
+          image: us-central1-docker.pkg.dev/retail-data-platform-511008/dev-retail-platform/storefront-backend@sha256:0000000000000000000000000000000000000000000000000000000000000000
+          imagePullPolicy: IfNotPresent
+          command:
+            - /worker
+            - etims-retry
+          ports:
+            - name: metrics
+              containerPort: 9091
+              protocol: TCP
+          envFrom:
+            - configMapRef:
+                name: storefront-config
+            - secretRef:
+                name: storefront-secrets
+          env:
+            - name: GOMEMLIMIT
+              value: "180MiB"
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: metrics
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 25m
+              memory: 64Mi
+            limits:
+              cpu: 250m
+              memory: 192Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 32Mi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: storefront-worker-consumer-datasync
+  namespace: storefront-backend
+  labels:
+    app: storefront-worker-consumer-datasync
+    app.kubernetes.io/name: storefront-worker-consumer-datasync
+    app.kubernetes.io/part-of: storefront
+spec:
+  replicas: 1
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels:
+      app: storefront-worker-consumer-datasync
+  template:
+    metadata:
+      labels:
+        app: storefront-worker-consumer-datasync
+        app.kubernetes.io/name: storefront-worker-consumer-datasync
+        app.kubernetes.io/part-of: storefront
+    spec:
+      serviceAccountName: storefront-worker-ksa
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 45
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app: storefront-worker-consumer-datasync
+      tolerations:
+        - key: "cloud.google.com/gke-spot"
+          operator: "Equal"
+          value: "true"
+          effect: "NoSchedule"
+      containers:
+        - name: worker
+          image: us-central1-docker.pkg.dev/retail-data-platform-511008/dev-retail-platform/storefront-backend@sha256:0000000000000000000000000000000000000000000000000000000000000000
+          imagePullPolicy: IfNotPresent
+          command:
+            - /worker
+            - consumer-datasync
+          ports:
+            - name: metrics
+              containerPort: 9091
+              protocol: TCP
+          envFrom:
+            - configMapRef:
+                name: storefront-config
+            - secretRef:
+                name: storefront-secrets
+          env:
+            - name: GOMEMLIMIT
+              value: "230MiB"
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: metrics
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 50m
+              memory: 96Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: storefront-worker-datasync-loader
+  namespace: storefront-backend
+  labels:
+    app: storefront-worker-datasync-loader
+    app.kubernetes.io/name: storefront-worker-datasync-loader
+    app.kubernetes.io/part-of: storefront
+spec:
+  replicas: 1
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels:
+      app: storefront-worker-datasync-loader
+  template:
+    metadata:
+      labels:
+        app: storefront-worker-datasync-loader
+        app.kubernetes.io/name: storefront-worker-datasync-loader
+        app.kubernetes.io/part-of: storefront
+    spec:
+      serviceAccountName: storefront-worker-ksa
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 45
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app: storefront-worker-datasync-loader
+      tolerations:
+        - key: "cloud.google.com/gke-spot"
+          operator: "Equal"
+          value: "true"
+          effect: "NoSchedule"
+      containers:
+        - name: worker
+          image: us-central1-docker.pkg.dev/retail-data-platform-511008/dev-retail-platform/storefront-backend@sha256:0000000000000000000000000000000000000000000000000000000000000000
+          imagePullPolicy: IfNotPresent
+          command:
+            - /worker
+            - datasync-loader
+          ports:
+            - name: metrics
+              containerPort: 9091
+              protocol: TCP
+          envFrom:
+            - configMapRef:
+                name: storefront-config
+            - secretRef:
+                name: storefront-secrets
+          env:
+            - name: GOMEMLIMIT
+              value: "230MiB"
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: metrics
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 50m
+              memory: 96Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: storefront-worker-reaper
+  namespace: storefront-backend
+  labels:
+    app: storefront-worker-reaper
+    app.kubernetes.io/name: storefront-worker-reaper
+    app.kubernetes.io/part-of: storefront
+spec:
+  replicas: 1
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels:
+      app: storefront-worker-reaper
+  template:
+    metadata:
+      labels:
+        app: storefront-worker-reaper
+        app.kubernetes.io/name: storefront-worker-reaper
+        app.kubernetes.io/part-of: storefront
+    spec:
+      serviceAccountName: storefront-worker-ksa
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 45
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app: storefront-worker-reaper
+      tolerations:
+        - key: "cloud.google.com/gke-spot"
+          operator: "Equal"
+          value: "true"
+          effect: "NoSchedule"
+      containers:
+        - name: worker
+          image: us-central1-docker.pkg.dev/retail-data-platform-511008/dev-retail-platform/storefront-backend@sha256:0000000000000000000000000000000000000000000000000000000000000000
+          imagePullPolicy: IfNotPresent
+          command:
+            - /worker
+            - reaper
+          ports:
+            - name: metrics
+              containerPort: 9091
+              protocol: TCP
+          envFrom:
+            - configMapRef:
+                name: storefront-config
+            - secretRef:
+                name: storefront-secrets
+          env:
+            - name: GOMEMLIMIT
+              value: "180MiB"
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: metrics
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 25m
+              memory: 64Mi
+            limits:
+              cpu: 250m
+              memory: 192Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 32Mi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: storefront-worker-reconciler
+  namespace: storefront-backend
+  labels:
+    app: storefront-worker-reconciler
+    app.kubernetes.io/name: storefront-worker-reconciler
+    app.kubernetes.io/part-of: storefront
+spec:
+  replicas: 1
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels:
+      app: storefront-worker-reconciler
+  template:
+    metadata:
+      labels:
+        app: storefront-worker-reconciler
+        app.kubernetes.io/name: storefront-worker-reconciler
+        app.kubernetes.io/part-of: storefront
+    spec:
+      serviceAccountName: storefront-worker-ksa
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 45
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app: storefront-worker-reconciler
+      tolerations:
+        - key: "cloud.google.com/gke-spot"
+          operator: "Equal"
+          value: "true"
+          effect: "NoSchedule"
+      containers:
+        - name: worker
+          image: us-central1-docker.pkg.dev/retail-data-platform-511008/dev-retail-platform/storefront-backend@sha256:0000000000000000000000000000000000000000000000000000000000000000
+          imagePullPolicy: IfNotPresent
+          command:
+            - /worker
+            - reconciler
+          ports:
+            - name: metrics
+              containerPort: 9091
+              protocol: TCP
+          envFrom:
+            - configMapRef:
+                name: storefront-config
+            - secretRef:
+                name: storefront-secrets
+          env:
+            - name: GOMEMLIMIT
+              value: "180MiB"
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: metrics
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 25m
+              memory: 64Mi
+            limits:
+              cpu: 250m
+              memory: 192Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 32Mi
