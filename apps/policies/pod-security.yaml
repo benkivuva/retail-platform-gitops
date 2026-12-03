@@ -1,0 +1,103 @@
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: storefront-pod-security
+  annotations:
+    policies.kyverno.io/title: Storefront pod security baseline
+    policies.kyverno.io/category: Pod Security
+    policies.kyverno.io/severity: high
+    policies.kyverno.io/description: >-
+      Enforces the storefront runtime contract: non-root, no privilege
+      escalation, read-only root filesystem, resource limits, and digest-pinned
+      storefront images.
+spec:
+  validationFailureAction: Enforce
+  background: true
+  rules:
+    - name: require-non-root
+      match:
+        any:
+          - resources:
+              kinds:
+                - Pod
+              namespaces:
+                - storefront-backend
+      validate:
+        message: "Pods must set spec.securityContext.runAsNonRoot=true."
+        pattern:
+          spec:
+            securityContext:
+              runAsNonRoot: true
+
+    - name: deny-privilege-escalation
+      match:
+        any:
+          - resources:
+              kinds:
+                - Pod
+              namespaces:
+                - storefront-backend
+      validate:
+        message: "Containers must set allowPrivilegeEscalation=false."
+        pattern:
+          spec:
+            containers:
+              - securityContext:
+                  allowPrivilegeEscalation: false
+
+    - name: require-read-only-root
+      match:
+        any:
+          - resources:
+              kinds:
+                - Pod
+              namespaces:
+                - storefront-backend
+      validate:
+        message: "Containers must set readOnlyRootFilesystem=true."
+        pattern:
+          spec:
+            containers:
+              - securityContext:
+                  readOnlyRootFilesystem: true
+
+    - name: require-resource-limits
+      match:
+        any:
+          - resources:
+              kinds:
+                - Pod
+              namespaces:
+                - storefront-backend
+      validate:
+        message: "Every container must set CPU and memory limits."
+        pattern:
+          spec:
+            containers:
+              - resources:
+                  limits:
+                    cpu: "?*"
+                    memory: "?*"
+
+    - name: require-digest-for-storefront
+      match:
+        any:
+          - resources:
+              kinds:
+                - Pod
+              namespaces:
+                - storefront-backend
+              selector:
+                matchExpressions:
+                  - key: app
+                    operator: NotIn
+                    values:
+                      - redis-cache
+                      - redis-streams
+                      - pgbouncer
+      validate:
+        message: "Storefront images must be pinned by sha256 digest, not a tag."
+        pattern:
+          spec:
+            containers:
+              - image: "*@sha256:*"

@@ -1,0 +1,50 @@
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: verify-storefront-images
+  annotations:
+    policies.kyverno.io/title: Verify storefront image signatures
+    policies.kyverno.io/category: Supply Chain
+    policies.kyverno.io/severity: high
+    policies.kyverno.io/description: >-
+      Requires a keyless cosign signature from the storefront CI workflow and
+      a CycloneDX SBOM attestation before a storefront pod is admitted.
+spec:
+  validationFailureAction: Enforce
+  background: false
+  rules:
+    - name: verify-signature-and-sbom
+      match:
+        any:
+          - resources:
+              kinds:
+                - Pod
+              namespaces:
+                - storefront-backend
+      verifyImages:
+        - imageReferences:
+            - "us-central1-docker.pkg.dev/retail-data-platform-511008/dev-retail-platform/storefront-backend*"
+          # Artifact Registry is private. Create this Secret in the kyverno
+          # namespace from a reader service-account key, or grant the Kyverno
+          # controller GSA artifactregistry.reader and use Workload Identity.
+          imageRegistryCredentials:
+            secrets:
+              - kyverno-registry-creds
+          attestors:
+            - count: 1
+              entries:
+                - keyless:
+                    subject: "https://github.com/benkivuva/storefront-backend/.github/workflows/ci.yml@refs/heads/main"
+                    issuer: "https://token.actions.githubusercontent.com"
+                    rekor:
+                      url: https://rekor.sigstore.dev
+          attestations:
+            - predicateType: https://cyclonedx.org/bom
+              attestors:
+                - count: 1
+                  entries:
+                    - keyless:
+                        subject: "https://github.com/benkivuva/storefront-backend/.github/workflows/ci.yml@refs/heads/main"
+                        issuer: "https://token.actions.githubusercontent.com"
+                        rekor:
+                          url: https://rekor.sigstore.dev

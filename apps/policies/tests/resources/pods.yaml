@@ -1,0 +1,80 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: good-pod
+  namespace: storefront-backend
+  labels:
+    app: storefront-api
+spec:
+  securityContext:
+    runAsNonRoot: true
+  containers:
+    - name: app
+      image: us-central1-docker.pkg.dev/retail-data-platform-511008/dev-retail-platform/storefront-backend@sha256:1111111111111111111111111111111111111111111111111111111111111111
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+      resources:
+        limits:
+          cpu: 100m
+          memory: 128Mi
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: latest-pod
+  namespace: storefront-backend
+  labels:
+    app: storefront-api
+spec:
+  securityContext:
+    runAsNonRoot: true
+  containers:
+    - name: app
+      image: us-central1-docker.pkg.dev/retail-data-platform-511008/dev-retail-platform/storefront-backend:main-latest
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+      resources:
+        limits:
+          cpu: 100m
+          memory: 128Mi
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: privileged-pod
+  namespace: storefront-backend
+  labels:
+    app: storefront-api
+spec:
+  securityContext:
+    runAsNonRoot: false
+  containers:
+    - name: app
+      image: us-central1-docker.pkg.dev/retail-data-platform-511008/dev-retail-platform/storefront-backend@sha256:2222222222222222222222222222222222222222222222222222222222222222
+      securityContext:
+        privileged: true
+        allowPrivilegeEscalation: true
+        readOnlyRootFilesystem: true
+      resources:
+        limits:
+          cpu: 100m
+          memory: 128Mi
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: no-limits-pod
+  namespace: storefront-backend
+  labels:
+    app: storefront-api
+spec:
+  securityContext:
+    runAsNonRoot: true
+  containers:
+    - name: app
+      image: us-central1-docker.pkg.dev/retail-data-platform-511008/dev-retail-platform/storefront-backend@sha256:3333333333333333333333333333333333333333333333333333333333333333
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
