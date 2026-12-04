@@ -60,7 +60,7 @@ spec:
         - name: api
           # CI replaces this placeholder with the digest of the signed build.
           # No Deployment, CronJob or Job may run the storefront image by tag.
-          image: us-central1-docker.pkg.dev/retail-data-platform-511008/dev-retail-platform/storefront-backend@sha256:0000000000000000000000000000000000000000000000000000000000000000
+          image: us-central1-docker.pkg.dev/retail-data-platform-511008/dev-retail-platform/storefront-backend:PLACEHOLDER_REPLACE_BY_CI_SIGNED_DIGEST
           imagePullPolicy: IfNotPresent
           command:
             - /api

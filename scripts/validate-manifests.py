@@ -45,8 +45,15 @@ def main():
                         except Exception as exc:  # noqa: BLE001
                             failures.append(f"{rel}: {key} is not valid JSON: {exc}")
 
-    # The storefront image must be pinned by digest in every workload.
+    # The storefront image must be pinned by digest in every workload. Until the
+    # first signed CI build the repository carries a tag-shaped placeholder that
+    # cannot be pulled or admitted, so a stray apply fails loudly instead of
+    # looking like a registry hiccup. Any other tag, and any all-zero digest, is
+    # a hard failure.
     storefront_dir = os.path.join(ROOT, "apps", "storefront-backend")
+    placeholder = ":PLACEHOLDER_REPLACE_BY_CI_SIGNED_DIGEST"
+    digest_re = re.compile(r"@sha256:[0-9a-f]{64}$")
+    zero_digest = "@sha256:" + "0" * 64
     for path in sorted(glob.glob(os.path.join(storefront_dir, "*.yaml"))):
         rel = os.path.relpath(path, ROOT)
         for lineno, line in enumerate(open(path, encoding="utf-8"), 1):
@@ -54,7 +61,14 @@ def main():
             if not match:
                 continue
             image = match.group(1)
-            if "storefront-backend" in image and "@sha256:" not in image:
+            if "storefront-backend" not in image:
+                continue
+            if image.endswith(zero_digest):
+                failures.append(f"{rel}:{lineno}: all-zero digest must never be deployed: {image}")
+            elif image.endswith(placeholder):
+                print(f"::warning::{rel}:{lineno}: image is the pre-CI placeholder; "
+                      "the signed build must replace it before sync")
+            elif not digest_re.search(image):
                 failures.append(f"{rel}:{lineno}: storefront image is not digest-pinned: {image}")
 
     # Every alert runbook_url must resolve to a heading in the GitOps runbook.

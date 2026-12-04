@@ -41,7 +41,7 @@ spec:
           effect: "NoSchedule"
       containers:
         - name: migrate
-          image: us-central1-docker.pkg.dev/retail-data-platform-511008/dev-retail-platform/storefront-backend@sha256:0000000000000000000000000000000000000000000000000000000000000000
+          image: us-central1-docker.pkg.dev/retail-data-platform-511008/dev-retail-platform/storefront-backend:PLACEHOLDER_REPLACE_BY_CI_SIGNED_DIGEST
           imagePullPolicy: IfNotPresent
           command:
             - /migrate
