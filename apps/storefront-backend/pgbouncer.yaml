@@ -36,7 +36,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: pgbouncer
-          image: edoburu/pgbouncer:1.22.1
+          image: edoburu/pgbouncer:1.22.1-p0
           imagePullPolicy: IfNotPresent
           ports:
             - name: postgres
